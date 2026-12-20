@@ -1,3 +1,4 @@
+import { is1080, bySeeds } from "@/lib/quality";
 import { allowed, catalogBit, decodeConfig as verify } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
 import { decodeConfig, baseUrl } from "@/lib/manifest";
@@ -56,6 +57,7 @@ export async function GET(
   const base = baseUrl(req);
   const b64url = (s: string) => Buffer.from(s, "utf-8").toString("base64url");
   const seen = new Set<string>();
+  const counts = new Map<unknown, number>();
   const metas: Record<string, unknown>[] = [];
   const push = (t: {
     id: string;
@@ -65,6 +67,7 @@ export async function GET(
     source: string;
     prefix?: string;
   }) => {
+    if (!is1080(t.title)) return;
     if (seen.has(`${t.source}:${t.id}`)) return;
     seen.add(`${t.source}:${t.id}`);
     const srcName =
@@ -86,6 +89,7 @@ export async function GET(
           : t.source === "ny"
             ? "ny-"
             : "wwe-ex-");
+    counts.set(`${prefix}${t.id}`, t.seeds);
     metas.push({
       id: `${prefix}${t.id}`,
       type,
@@ -97,14 +101,8 @@ export async function GET(
     });
   };
 
-  const seedsOfMeta = (m: Record<string, unknown>) => {
-    const s = String(m.description ?? "").match(/Seeds:\s*(-?\d+)/i);
-    return s ? parseInt(s[1], 10) : 0;
-  };
-  const bySeedsDesc = (
-    a: Record<string, unknown>,
-    b: Record<string, unknown>,
-  ) => seedsOfMeta(b) - seedsOfMeta(a);
+  const bySeedsDesc = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+    bySeeds({seeds: counts.get(a.id) ?? 0}, {seeds: counts.get(b.id) ?? 0});
 
   function dateVariants(q: string): string[] {
     const out = new Set<string>([q]);
@@ -202,7 +200,7 @@ export async function GET(
         const work = (async () => {
           for (const qv of dateVariants(q)) {
             const results = await search(qv, {
-              forumIds: ["343", "845"],
+              only1080: true, forumIds: ["343", "845"],
               newestFirst: true,
             });
             for (const t of results) push({ ...t, source: "rt" });
@@ -276,23 +274,7 @@ export async function GET(
         }
       }
 
-      const parseDate = (s: unknown) => {
-        const m =
-          typeof s === "string"
-            ? s.match(/(\d{2,4})[.\-/](\d{1,2})[.\-/](\d{2,4})/)
-            : null;
-        if (!m) return 0;
-        const isYMD = m[1].length === 4;
-        const y = isYMD ? +m[1] : +m[3];
-        const d = isYMD ? +m[3] : +m[1];
-        const mo = +m[2];
-        return Date.UTC(y, mo - 1, d);
-      };
-      metas.sort((a, b) => {
-        const d = parseDate(b.releaseInfo) - parseDate(a.releaseInfo);
-        return d !== 0 ? d : seedsOfMeta(b) - seedsOfMeta(a);
-      });
-
+      metas.sort(bySeedsDesc);
       return NextResponse.json(
         { metas: metas.slice(0, 40) },
         { headers: CORS },
@@ -309,7 +291,7 @@ export async function GET(
       const rt = await withTimeout(
         (async () =>
           (await login(cfg.username, cfg.password))
-            ? search(q, { newestFirst: false, pages: 2, limit: 100 })
+            ? search(q, { only1080: true, newestFirst: false, pages: 2, limit: 100 })
             : [])().catch(() => []),
         7000,
       );

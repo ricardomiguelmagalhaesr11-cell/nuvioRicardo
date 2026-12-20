@@ -1,4 +1,7 @@
-NUVIO CONNECT 2.0 — Windows 10/11
+NUVIO CONNECT 2.1 — Windows 10/11
+
+Só resultados identificados como 1080p, por ordem decrescente de seeds.
+As fontes sem contagem de seeds aparecem no fim, com zero.
 
 1. Extrai o ZIP numa pasta nova. Faz duplo clique em iniciar-site.bat.
    Requer Node.js 22+ e Chrome ou Chromium. Com winget, o arranque tenta instalar

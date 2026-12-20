@@ -28,9 +28,9 @@ export function baseUrl(req: Request): string {
 export function manifest(base: string): StremioManifest {
   return {
     id: "org.stremio.rutracker",
-    version: "2.0.0",
+    version: "2.1.0",
     name: "Nuvio Connect",
-    description: "Filmes e séries • RuTracker.org, EXT.to, BTDig e Nyaa",
+    description: "Só 1080p • Mais seeds primeiro • RuTracker.org, EXT.to, BTDig e Nyaa",
     logo: `${base}/logo.svg`,
     resources: [
       {

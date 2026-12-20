@@ -1,3 +1,4 @@
+import { is1080, bySeeds } from "@/lib/quality";
 import * as cheerio from "cheerio";
 import { createHash } from "crypto";
 import { open, getContext } from "./browser";
@@ -145,7 +146,7 @@ async function runSearchCatalog(
     }
 
     list.sort((a, b) => b.seeds - a.seeds);
-    return list.slice(0, max);
+    return list.filter(t => is1080(t.title)).slice(0, max);
   } catch (e) {
     console.error("extto searchCatalog error:", e);
     return [];
@@ -311,19 +312,7 @@ async function runSearchWithMagnets(
           .filter((t) => Number.isFinite(t.rank))
           .sort((a, b) => (a.rank! - b.rank!) || b.seeds - a.seeds);
       }
-      if (opts.only1080) {
-        out = out.filter((t) => {
-          const lo = t.title.toLowerCase();
-          return (
-            lo.includes("1080") ||
-            lo.includes("fullhd") ||
-            lo.includes("full hd") ||
-            lo.includes("4k") ||
-            lo.includes("2160") ||
-            lo.includes("uhd")
-          );
-        });
-      }
+      if (opts.only1080) out = out.filter(t => is1080(t.title));
       if (opts.filter) {
         const kept: ExtTorrent[] = [];
         for (const t of out) {
@@ -418,7 +407,7 @@ async function runSearchWithMagnets(
     }
 
     rememberPaths(torrents);
-    torrents = torrents.slice(0, max);
+    torrents = torrents.sort(bySeeds).slice(0, max);
     if (!torrents.length) return [];
 
     const allCached = torrents.every((t) => extMagnetCache.has(t.id));

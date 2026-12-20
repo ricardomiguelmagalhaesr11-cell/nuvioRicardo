@@ -134,7 +134,7 @@ export default function Home() {
     [series, setSeries] = useState(false),
     [results, setResults] = useState<Result[]>(),
     [detail, setDetail] = useState<Result>(),
-    [streams, setStreams] = useState<string[]>([]),
+    [streams, setStreams] = useState<{source: string; seeds: number; size: string; title: string}[]>([]),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [manual, setManual] = useState("");
@@ -275,13 +275,14 @@ export default function Home() {
       );
       if (!r.ok) throw new Error();
       const data = await r.json();
-      const matches: string[] = data.streams.map(
-        (s: { name: string }) => s.name.split("\n")[0],
-      );
+      const matches = data.streams.map((s: {name: string; size: string; seeds: number; title: string}) => ({
+        source: s.name.split("\n")[0], seeds: s.seeds,
+        title: s.title.split("\n")[0], size: s.size || "—",
+      }));
       setStreams(matches);
       if (!matches.length)
         setMessage(
-          "Sem streams disponíveis. Verifica a sessão e o acesso às fontes.",
+          "Sem streams em 1080p. Verifica a sessão e o acesso às fontes.",
         );
       log(`${item.title}: ${matches.length} streams`);
     } catch {
@@ -358,7 +359,7 @@ export default function Home() {
                     : "Pronto para iniciar"}
               </div>
               <h1>Nuvio Connect</h1>
-              <p>O teu addon de filmes e séries para o Nuvio.</p>
+              <p>Só 1080p · Do maior para o menor número de seeds.</p>
               <div className="actions">
                 <button
                   className="primary"
@@ -520,12 +521,10 @@ export default function Home() {
                         {detail.title} {series ? "• T1 E1" : ""}
                       </button>
                       {message ||
-                        Array.from(new Set(streams)).map((s) => (
-                          <div key={s} className="log">
-                            {s}
-                            <span>
-                              {streams.filter((x) => x === s).length} streams
-                            </span>
+                        streams.map((s, i) => (
+                          <div className="log stream" key={i}>
+                            <div>{s.source} · 1080p · {s.size}<small>{s.title}</small></div>
+                            <span>{s.seeds} {s.seeds === 1 ? "seed" : "seeds"}</span>
                           </div>
                         ))}
                     </>
@@ -560,11 +559,11 @@ export default function Home() {
             Tailscale <span>·</span>{" "}
             {panel?.base ? new URL(panel.base).host : "Não ligado"}
           </button>
-          <span>v2.0.0</span>
+          <span>v2.1.0</span>
           {!panel?.local && (
             <a href="/nuvio-connect.zip" download>
               <Download />
-              Windows
+              Transferir para Windows
             </a>
           )}
           <button onClick={() => setModal("help")}>

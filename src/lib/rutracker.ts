@@ -1,3 +1,4 @@
+import { is1080 } from "./quality";
 import * as cheerio from "cheerio";
 import {
   RUTRACKER_BASE,
@@ -57,7 +58,7 @@ export interface RuTrackerTorrent {
 export interface SearchOptions {
   /** Fóruns-FOLHA a filtrar (f[]). Vazio = sem filtro. */
   forumIds?: string[];
-  /** Manter só resultados cujo título indica 1080/4K nos fóruns HD. */
+  /** Manter só resultados cujo título indica 1080p. */
   only1080?: boolean;
   /** Ordenar por data de registo, mais recentes primeiro. */
   newestFirst?: boolean;
@@ -389,24 +390,7 @@ function parseResults(
       const categoryLink = $r.find("td.f-name-col a");
       const forumId = (categoryLink.attr("href") ?? "").match(/f=(\d+)/)?.[1] ?? "";
       const quality = forumQuality(forumId, kind);
-      const lo = title.toLowerCase();
-
-      if (only1080 && isHDForum(forumId, kind)) {
-        // Fóruns HD/UHD exigem a marca de alta definição no título.
-        if (
-          !lo.includes("1080") &&
-          !lo.includes("fullhd") &&
-          !lo.includes("full hd") &&
-          !lo.includes("4k") &&
-          !lo.includes("2160") &&
-          !lo.includes("uhd")
-        )
-          return;
-      } else if (only1080 && forumId && !isHDForum(forumId, kind)) {
-        // Fóruns SD/DVD: isentos da exigência "1080"; excluir só qualidade má.
-        if (/\bcam\b|camrip|telesync|\bts\b|screener|\bscr\b/i.test(lo)) return;
-      }
-
+      if (only1080 && !is1080(title)) return;
       const sizeTd = $r.find("td.tor-size");
       let sizeBytes = parseInt(sizeTd.attr("data-ts_text") ?? "", 10);
       if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {

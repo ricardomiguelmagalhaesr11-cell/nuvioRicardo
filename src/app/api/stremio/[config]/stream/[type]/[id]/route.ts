@@ -1,3 +1,4 @@
+import { is1080, bySeeds } from "@/lib/quality";
 import { cached } from "@/lib/imdb";
 import { allowed, catalogBit, decodeConfig as verify } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
@@ -132,6 +133,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (episode !== undefined && files) {
       const hit = selectEpisode(files!, season, episode);
       if (hit) {
+        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
         return NextResponse.json(
           {
             streams: [
@@ -152,7 +154,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (videos.length > 1) {
       return NextResponse.json(
         {
-          streams: videos.map((v) => ({
+          streams: videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
             name: `Nyaa\n${formatBytes(v.size)}`,
             title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} Nyaa`,
             infoHash: n.hash,
@@ -164,6 +166,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       );
     }
 
+    if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
     const only = videos.length === 1 ? videos[0] : null;
     return NextResponse.json(
       {
@@ -194,6 +197,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (episode !== undefined && files) {
       const hit = selectEpisode(files!, season, episode);
       if (hit) {
+        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
         return NextResponse.json(
           {
             streams: [
@@ -214,7 +218,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (videos.length > 1) {
       return NextResponse.json(
         {
-          streams: videos.map((v) => ({
+          streams: videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
             name: `BTDig\n${formatBytes(v.size)}`,
             title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} BTDig`,
             infoHash: b.hash,
@@ -226,6 +230,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       );
     }
 
+    if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
     const only = videos.length === 1 ? videos[0] : null;
     return NextResponse.json(
       {
@@ -277,6 +282,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (episode !== undefined && files) {
       const hit = selectEpisode(files, season, episode);
       if (hit) {
+        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
         return NextResponse.json(
           {
             streams: [
@@ -296,7 +302,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     if (videos.length > 1) {
       return NextResponse.json(
         {
-          streams: videos.map((v) => ({
+          streams: videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
             name: `EXT.to\n${formatBytes(v.size)}`,
             title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} EXT.to`,
             ...streamSource,
@@ -307,6 +313,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       );
     }
 
+    if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
     const only = videos.length === 1 ? videos[0] : null;
     return NextResponse.json(
       {
@@ -350,6 +357,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
           .replace(/\.(mkv|mp4|avi|ts)$/i, "")
           .replace(/\./g, " ") || `RuTracker #${topicId}`;
       const fileList = await getTorrentFileList(topicId);
+      const baseTitle = dn;
       const videos = fileList ? listVideoFiles(fileList) : [];
 
       // ── Série: o Stremio pede ":temporada:episódio" → escolher o ficheiro
@@ -357,6 +365,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       if (episode !== undefined && fileList) {
         const hit = selectEpisode(fileList, season, episode);
         if (hit) {
+        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
           const streams = [
             {
               name: `RuTracker\n${formatBytes(hit.size)}`,
@@ -377,7 +386,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       // PACK com vários vídeos → um stream por ficheiro (com fileIdx), para o
       // cliente saber qual reproduzir (igual ao item "bt-" do BTDig).
       if (videos.length > 1) {
-        const streams = videos.map((v) => ({
+        const streams = videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
           name: `RuTracker\n${formatBytes(v.size)}`,
           title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} via pesquisa`,
           ...(hash
@@ -387,6 +396,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         }));
         return NextResponse.json({ streams }, { headers: CORS });
       }
+      if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
       const streams = [
         {
           name: `RuTracker\nPesquisa`,
@@ -422,12 +432,14 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       // PACK com vários vídeos → um stream por ficheiro (com fileIdx), para o
       // cliente saber qual reproduzir (igual ao item "bt-" do BTDig).
       const fileList = await getTorrentFileList(torrentId);
+      const baseTitle = dn;
       const videos = fileList ? listVideoFiles(fileList) : [];
 
       // Série: escolher o ficheiro do episódio pedido dentro do pack.
       if (episode !== undefined && fileList) {
         const hit = selectEpisode(fileList, season, episode);
         if (hit) {
+        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
           return NextResponse.json(
             {
               streams: [
@@ -450,7 +462,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       }
 
       if (videos.length > 1) {
-        const streams = videos.map((v) => ({
+        const streams = videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
           name: `RuTracker\n${formatBytes(v.size)}`,
           title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} via catálogo WWE`,
           ...(hash
@@ -460,6 +472,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         }));
         return NextResponse.json({ streams }, { headers: CORS });
       }
+      if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
       const streams = [
         {
           name: `RuTracker\nWWE`,
@@ -493,14 +506,14 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     let airDate: string | undefined;
     let queries: string[];
     let forumIds: string[];
-    let only1080 = true;
+    const only1080 = true;
     let newestFirst = false;
     let rankOf: (title: string) => number;
     let wrestlingNumberFallback: ((title: string) => number) | null = null;
 
     if (wrestling) {
       forumIds = WRESTLING_FORUM_IDS;
-      only1080 = false;
+
       newestFirst = true; // "wwe" devolve milhares — recentes primeiro
       airDate =
         season !== undefined && episode !== undefined
@@ -544,6 +557,8 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     ];
 
     type StreamItem = {
+      size: string;
+      episodeFile?: string;
       seeds: number;
       name: string;
       title: string;
@@ -584,6 +599,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       relevance?: number,
     ) => {
       if (
+        !is1080(t.title) ||
         !Number.isFinite(rank) ||
         (!wrestling && !isRelevantTitle(t.title, relevantTitles))
       )
@@ -602,7 +618,8 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         ...(magnet.includes("&tr=") ? [] : DEFAULT_TRACKERS),
       ];
       found.push({
-        seeds: t.seeds,
+        size: t.size,
+        seeds: t.seeds || 0,
         rank,
         torrentId: t.id,
         source,
@@ -614,8 +631,8 @@ async function resolveStreams(config: string, type: string, rawId: string) {
           ? { quality: t.quality, qualityOrder: QUALITY_ORDER[t.quality] }
           : {}),
         ...(relevance !== undefined ? { relevance } : {}),
-        name: `${source}\n${t.size}`,
-        title: `${t.title}\n\u{1F464} ${t.seeds} seeds | \u{1F4BE} ${t.size}`,
+        name: `${source}\n1080p`,
+        title: `${t.title}\n\u{1F464} ${t.seeds || 0} seeds | \u{1F4BE} ${t.size}`,
         ...(hash
           ? { infoHash: hash, sources: trackers.map((tr) => `tracker:${tr}`) }
           : { url: magnet }),
@@ -702,7 +719,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         // viewtopic.php no browser (20 s cada) — era isto que estourava o
         // tempo do Nuvio. O mesmo ficheiro dá também a lista de ficheiros
         // para escolher o episódio (fileIdx).
-        cands.sort((a, b) => a.rank - b.rank || b.t.seeds - a.t.seeds);
+        cands.sort((a, b) => bySeeds(a.t, b.t) || a.rank - b.rank);
         await Promise.all(
           cands.map(async ({ t, rank, relevance }) => {
             let magnet: string | undefined = t.magnetLink;
@@ -713,6 +730,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
               magnet = `magnet:?xt=urn:btih:${meta.hash}&dn=${encodeURIComponent(t.title)}`;
               if (episode !== undefined && meta.files) {
                 const hit = selectEpisode(meta.files, season, episode);
+                if (hit && !is1080(t.title, hit.name)) return;
                 if (hit) fileIdx = hit.fileIdx;
               }
             }
@@ -759,7 +777,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         const extResults = await extSearchWithMagnets(
           brandM ? brandM[1].toLowerCase() : info.title,
           {
-            max: 30,
+            only1080, max: 30,
             filter: (t) => {
               const r = effectiveRank(t.title);
               return Number.isFinite(r) ? r : null;
@@ -777,19 +795,19 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         }
       } else {
         let extResults = await extSearchWithMagnets(info.title, {
-          max: 15,
+          only1080, max: 15,
           season,
           episode,
           imdbId,
         });
         if (
           Date.now() < end &&
-          extResults.length < 3 &&
+          extResults.filter(r => is1080(r.torrent.title)).length < 3 &&
           info.originalTitle &&
           info.originalTitle !== info.title
         ) {
           const altResults = await extSearchWithMagnets(info.originalTitle, {
-            max: 15,
+            only1080, max: 15,
             season,
             episode,
           });
@@ -834,9 +852,9 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         const seenNyaa = new Set<string>();
         for (const nq of nyaaQueries) {
           if (Date.now() >= end) break;
-          const nres = await searchNyaa(nq, { max: 30, category: "1_0" });
+          const nres = await searchNyaa(nq, { max: 30, category: "1_0", sort: "seeders" });
           for (const t of nres) {
-            if (seenNyaa.has(t.hash)) continue;
+            if (!is1080(t.title) || seenNyaa.has(t.hash)) continue;
             seenNyaa.add(t.hash);
             // Títulos curtos de anime: impedir que um spin-off ou título de episódio
             // se faça passar pela série principal (ex.: Dark Machine vs Dark).
@@ -952,6 +970,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
                 episode,
               );
               if (hit) {
+                if (!is1080(t.title, t.files[hit.fileIdx])) continue;
                 fileIdx = hit.fileIdx;
                 // fiável só se o excerpt cobrir o torrent todo
                 fileIdxTrusted =
@@ -1063,7 +1082,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         .filter((s) => s.infoHash && looksPack(s.title.split("\n")[0]))
         // já verificado no caminho rápido (magnet+fileIdx do .torrent)
         .filter((s) => !s.verified)
-        .sort((a, b) => a.rank - b.rank || b.seeds - a.seeds)
+        .sort((a, b) => bySeeds(a, b) || a.rank - b.rank)
         .slice(0, 10);
 
       // todos os candidatos em PARALELO, com prazo — em série chegava a 60s
@@ -1101,6 +1120,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
                 s as StreamItem & { fileIdx?: number; verified?: boolean }
               ).fileIdx = hit.fileIdx;
               (s as StreamItem & { verified?: boolean }).verified = true;
+              s.episodeFile = hit.fileName;
               s.title = `${s.title}\n\u2705 ${hit.fileName}`;
               console.log(
                 `[fileIdx] ${s.source} ${s.infoHash?.slice(0, 8)} S${season ?? "?"}E${episode} -> #${hit.fileIdx} ${hit.fileName}`,
@@ -1118,7 +1138,10 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     }
 
     const streams = found
+      .filter(s => is1080(s.title.split("\n")[0], s.episodeFile))
       .sort((a, b) => {
+        const diff = bySeeds(a, b);
+        if (diff) return diff;
         // com episódio pedido, streams com o ficheiro identificado vêm primeiro
         const va = (a as StreamItem & { verified?: boolean }).verified ? 0 : 1;
         const vb = (b as StreamItem & { verified?: boolean }).verified ? 0 : 1;
@@ -1133,14 +1156,15 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         const qa = a.qualityOrder ?? 0;
         const qb = b.qualityOrder ?? 0;
         if (qa !== qb) return qb - qa;
-        // 4) seeds
-        return b.seeds - a.seeds;
+        return a.title.localeCompare(b.title);
       })
       .map((s) => {
         const { name, title, infoHash, url, sources, fileIdx, quality } =
           s as StreamItem & { fileIdx?: number };
         return {
           name,
+          seeds: s.seeds,
+          size: s.size,
           title,
           ...(infoHash ? { infoHash } : { url }),
           ...(sources?.length ? { sources } : {}),

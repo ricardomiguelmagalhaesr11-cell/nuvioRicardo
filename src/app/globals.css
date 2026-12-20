@@ -157,8 +157,8 @@ main.wrap {
   border-radius: 21px;
   padding: 40px 46px;
   background:
-    linear-gradient(90deg, #100e20ab, transparent 70%),
-    url(/horizon.jpg) center 40% / cover;
+    linear-gradient(90deg, #100e20ee, #100e2099 34%, transparent 65%),
+    url(/orbit.jpg) center 48% / cover;
   overflow: hidden;
 }
 .badge,
@@ -668,7 +668,7 @@ footer svg {
   }
   .hero {
     background-image:
-      linear-gradient(90deg, #100e20de, transparent), url(/horizon.jpg);
+      linear-gradient(90deg, #100e20de, transparent), url(/orbit.jpg);
   }
 }
 @media (max-width: 510px) {
@@ -790,3 +790,9 @@ footer svg {
     overflow-wrap: anywhere;
   }
 }
+
+.stream {border-bottom:1px solid #ffffff10}
+.stream div {min-width:0}
+.stream small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stream span {white-space:nowrap;font-weight:600}
+@media(max-width:510px){.hero p{line-height:1.5;max-width:237px}.hero{background-position:64% center}footer{flex-wrap:wrap;row-gap:15px}}
