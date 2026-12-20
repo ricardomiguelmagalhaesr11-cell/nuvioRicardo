@@ -1,0 +1,8 @@
+{
+  "comment": "Magnets manuais incluídos sempre nos resultados WWE. Acrescenta novos com: { \"magnet\": \"magnet:?xt=...\" }",
+  "magnets": [
+    {
+      "magnet": "magnet:?xt=urn:btih:5c8d606a901ec507cc9104914b8c8abf50053f10&dn=WWE.Sunday.Nights.Main.Event.2026.09.06.1080p.WEB.h264-HEEL.mkv&tr=udp://tracker.publictracker.xyz:6969/announce&tr=udp://tracker.opentrackr.org:1337/announce&tr=udp://open.demonii.com:1337/announce&tr=udp://tracker.torrent.eu.org:451/announce&tr=udp://tracker.qu.ax:6969/announce&tr=udp://tracker.peerfect.org:6969/announce&tr=http://tracker.opentrackr.org:1337/announce&tr=udp://tracker.opentrackr.com:6969/announce&tr=udp://tracker.ilibr.org:6969/announce&tr=udp://tracker.farted.net:6969/announce&tr=udp://tracker.dler.org:6969/announce&tr=udp://opentor.net:6969&tr=udp://tracker.bittor.pw:1337/announce&tr=udp://tracker.auctor.tv:6969/announce&tr=udp://tracker.0x7c0.com:6969/announce&tr=udp://tracker-udp.gbitt.info:80/announce&tr=udp://torrentclub.online:54123/announce&tr=udp://torrentclub.online:1984/announce&tr=udp://t.overflow.biz:6969/announce&tr=udp://retracker01-msk-virt.corbina.net:80/announce&tr=udp://open.stealth.si:80/announce&tr=udp://mail.segso.net:6969/announce&tr=http://bt1.archive.org:6969/announce&tr=http://bt2.archive.org:6969/announce"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+NUVIO CONNECT 2.0 — Windows 10/11
+
+1. Extrai o ZIP numa pasta nova. Faz duplo clique em iniciar-site.bat.
+   Requer Node.js 22+ e Chrome ou Chromium. Com winget, o arranque tenta instalar
+   Node e Tailscale se estiverem em falta. Aceita a instalação e inicia sessão
+   no Tailscale. Se necessário, fecha e volta a executar após a instalação.
+2. Como no projeto original, o Tailscale Funnel publica a porta 3000 na internet.
+   Autoriza o Funnel na tua conta. O endereço é lido do PC (na mesma máquina,
+   https://sniker.tail47c99a.ts.net). Não partilhes o URL assinado. Se já tens
+   outro serviço na porta HTTPS 443 do Tailscale, verifica a configuração antes.
+3. No painel http://127.0.0.1:3000, abre Definições. Uma sessão guardada para
+   rutracker.org será reutilizada. Se faltar, clica Abrir login, entra na conta
+   do RuTracker.org no Chrome e clica Guardar sessão. Não reutilizes uma senha
+   exposta em logs ou URLs. A sessão antiga do domínio .net não é transferível.
+4. Seleciona as fontes e clica Iniciar addon. Copia o URL e adiciona-o ao Nuvio.
+   Se mudares as fontes, instala o novo URL. O anterior continua válido até
+   parares o servidor e apagares %USERPROFILE%\.rutracker-addon\addon.key.
+5. Mantém a consola aberta. Ctrl+C para parar. O Funnel persiste entre arranques;
+   desativa-o com tailscale funnel --https=443 off se deixares de usar o addon.
+
+Em Testar pesquisa, procura um filme ou série e seleciona Testar. As pesquisas
+por título consultam Cinemeta e IMDb. Testar pede streams (nas séries, T1 E1).
+A disponibilidade depende das fontes e da sessão. A primeira pesquisa pode abrir
+janelas de navegador. Usa apenas conteúdos a que tens direito de acesso.
+Os dados do perfil ficam no teu PC. PostgreSQL não é necessário no Windows.
