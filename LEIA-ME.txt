@@ -1,15 +1,17 @@
-NUVIO CONNECT 2.1 — Windows 10/11
+NUVIO CONNECT 2.1.1 — Windows 10/11
 
 Só resultados identificados como 1080p, por ordem decrescente de seeds.
 As fontes sem contagem de seeds aparecem no fim, com zero.
 
+Fecha o servidor anterior com Ctrl+C. Não copies .next ou node_modules.
+Mantém a pasta scripts junto de iniciar-site.bat. O primeiro arranque compila o site.
+
 1. Extrai o ZIP numa pasta nova. Faz duplo clique em iniciar-site.bat.
-   Requer Node.js 22+ e Chrome ou Chromium. Com winget, o arranque tenta instalar
+   Requer Node.js 22.12+ e Chrome ou Chromium. Com winget, o arranque tenta instalar
    Node e Tailscale se estiverem em falta. Aceita a instalação e inicia sessão
    no Tailscale. Se necessário, fecha e volta a executar após a instalação.
 2. Como no projeto original, o Tailscale Funnel publica a porta 3000 na internet.
-   Autoriza o Funnel na tua conta. O endereço é lido do PC (na mesma máquina,
-   https://sniker.tail47c99a.ts.net). Não partilhes o URL assinado. Se já tens
+   Autoriza o Funnel na tua conta. O endereço é lido do PC. Não partilhes o URL assinado. Se já tens
    outro serviço na porta HTTPS 443 do Tailscale, verifica a configuração antes.
 3. No painel http://127.0.0.1:3000, abre Definições. Uma sessão guardada para
    rutracker.org será reutilizada. Se faltar, clica Abrir login, entra na conta

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import {
   Settings,
@@ -120,6 +121,17 @@ function Tailscale() {
     </span>
   );
 }
+  async function request(action: string, mask: number) {
+    const r = await fetch("/api/panel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mask, action }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    return data as Panel;
+  }
+
 export default function Home() {
   const [mask, setMask] = useState(15),
     [ready, setReady] = useState(false),
@@ -155,25 +167,27 @@ export default function Home() {
     );
   }
   useEffect(() => {
-    try {
-      setMask(Number(localStorage.mask) || 15);
-      setLogs(JSON.parse(localStorage.nuvioLogs || "[]"));
-    } catch {}
-    setReady(true);
+    const init = window.setTimeout(() => {
+      try {
+        const stored = Number(localStorage.mask);
+        if (Number.isInteger(stored) && stored > 0 && stored <= 15) setMask(stored);
+        const entries = JSON.parse(localStorage.nuvioLogs || "[]");
+        if (Array.isArray(entries)) setLogs(entries.filter(e => typeof e?.time === "string" && typeof e?.text === "string").slice(0, 50));
+      } catch {}
+      setReady(true);
+    }, 0);
+    return () => window.clearTimeout(init);
   }, []);
   useEffect(() => {
     if (ready) {
-      localStorage.nuvioLogs = JSON.stringify(logs);
+      try { localStorage.nuvioLogs = JSON.stringify(logs); } catch {}
     }
   }, [logs, ready]);
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    localStorage.mask = String(mask);
-    setPanel(undefined);
-    setActive(false);
-    setError("");
-    request("status")
+    try { localStorage.mask = String(mask); } catch {}
+    request("status", mask)
       .then((p) => {
         if (live) setPanel(p);
       })
@@ -191,20 +205,10 @@ export default function Home() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  async function request(action: string) {
-    const r = await fetch("/api/panel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mask, action }),
-    });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error);
-    return data as Panel;
-  }
   async function run(action: string) {
     setBusy(action);
     try {
-      const p = await request(action);
+      const p = await request(action, mask);
       setPanel(p);
       if (action === "start") {
         const r = await fetch(p.path, { cache: "no-store" });
@@ -297,7 +301,7 @@ export default function Home() {
       <header>
         <div className="wrap bar">
           <button className="brand" onClick={() => setHistory(false)}>
-            <img src="/logo.svg" alt="" />
+            <Image src="/logo.svg" width={44} height={44} alt="" unoptimized />
             Nuvio
           </button>
           <nav>
@@ -428,6 +432,9 @@ export default function Home() {
                         const value = mask ^ (1 << i);
                         if (!value)
                           return notice("Mantém pelo menos uma fonte ativa.");
+                        setPanel(undefined);
+                        setActive(false);
+                        setError("");
                         setMask(value);
                         setDetail(undefined);
                         log(
@@ -559,7 +566,7 @@ export default function Home() {
             Tailscale <span>·</span>{" "}
             {panel?.base ? new URL(panel.base).host : "Não ligado"}
           </button>
-          <span>v2.1.0</span>
+          <span>v2.1.1</span>
           {!panel?.local && (
             <a href="/nuvio-connect.zip" download>
               <Download />

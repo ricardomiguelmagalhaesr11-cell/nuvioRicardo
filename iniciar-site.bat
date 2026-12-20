@@ -7,12 +7,17 @@ set "NEXT_TELEMETRY_DISABLED=1"
 set "LOCAL_PANEL=1"
 set "ADDON_PUBLIC_URL="
 echo Nuvio Connect - a preparar o servidor local...
+powershell -NoProfile -Command "if(Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue){exit 1};exit 0"
+if errorlevel 1 (
+ echo A porta 3000 ja esta ocupada. Fecha o servidor anterior.
+ goto fim
+)
 where node >nul 2>nul || (
  echo A instalar Node.js LTS...
  winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
 )
-node -e "process.exit(Number(process.versions.node.split('.')[0])>=22?0:1)" || (
- echo Instala Node.js LTS 22 ou superior em https://nodejs.org e tenta novamente.
+node -e "process.exit(Number(process.versions.node.split('.')[0])>=22 && (process.versions.node.split('.')[0]!=='22' || Number(process.versions.node.split('.')[1])>=12)?0:1)" || (
+ echo Instala Node.js LTS 22.12 ou superior em https://nodejs.org e tenta novamente.
  goto fim
 )
 if not exist node_modules\.bin\next.cmd goto instalar
@@ -31,19 +36,16 @@ if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" goto build
 call npx playwright-core install chromium
 if errorlevel 1 echo Nao foi possivel instalar Chromium. Instala o Chrome para usar as fontes de navegador.
 :build
-if not exist .next\BUILD_ID goto compilar
-powershell -NoProfile -Command "$b=(Get-Item .next/BUILD_ID).LastWriteTime; if(Get-ChildItem src,public,next.config.ts,tsconfig.json -Recurse -File | Where-Object {$_.LastWriteTime -gt $b}){exit 1}"
+node scripts\build-check.mjs
+if errorlevel 2 goto falha
 if not errorlevel 1 goto tunnel
 :compilar
 echo A compilar o addon...
 call npm run build
 if errorlevel 1 goto falha
+node scripts\build-check.mjs --save
+if errorlevel 1 goto falha
 :tunnel
-powershell -NoProfile -Command "if(Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue){exit 1};exit 0"
-if errorlevel 1 (
- echo A porta 3000 ja esta ocupada. Fecha o servidor anterior.
- goto fim
-)
 where tailscale >nul 2>nul || winget install -e --id Tailscale.Tailscale --accept-source-agreements --accept-package-agreements
 where tailscale >nul 2>nul || goto local
 tailscale status >nul 2>nul || tailscale up
