@@ -795,23 +795,79 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         }
       } else {
         let extResults = await extSearchWithMagnets(info.title, {
-          only1080, max: 15,
+          only1080,
+          max: 15,
           season,
           episode,
           imdbId,
         });
+        const mergeExtResults = (...lists: Array<typeof extResults>) => {
+          const merged = new Map<string, (typeof extResults)[number]>();
+          for (const list of lists) {
+            for (const item of list) {
+              const prev = merged.get(item.torrent.id);
+              const itemRank = item.torrent.rank ?? Infinity;
+              const prevRank = prev?.torrent.rank ?? Infinity;
+              if (
+                !prev ||
+                itemRank < prevRank ||
+                (itemRank === prevRank && item.torrent.seeds > prev.torrent.seeds) ||
+                (!prev.magnet && item.magnet)
+              ) {
+                merged.set(item.torrent.id, item);
+              }
+            }
+          }
+          return [...merged.values()];
+        };
+        const bestExtRank = (list: typeof extResults) =>
+          episode === undefined
+            ? Infinity
+            : list.reduce(
+                (best, item) => Math.min(best, item.torrent.rank ?? Infinity),
+                Infinity,
+              );
+
+        // O show-page do EXT.to às vezes devolve só packs/temporadas, enquanto a
+        // pesquisa normal por texto já lista o episódio individual recém-saído.
+        // Quando não houver hit de episódio (rank 0/0.5), faz-se uma 2.ª busca
+        // por texto e juntam-se os resultados sem duplicados.
+        if (episode !== undefined && Date.now() < end && bestExtRank(extResults) > 0.5) {
+          const titleSearchResults = await extSearchWithMagnets(info.title, {
+            only1080,
+            max: 15,
+            season,
+            episode,
+            pages: 2,
+          });
+          extResults = mergeExtResults(extResults, titleSearchResults);
+        }
         if (
           Date.now() < end &&
-          extResults.filter(r => is1080(r.torrent.title)).length < 3 &&
+          (
+            extResults.filter((r) => is1080(r.torrent.title)).length < 3 ||
+            (episode !== undefined && bestExtRank(extResults) > 0.5)
+          ) &&
           info.originalTitle &&
           info.originalTitle !== info.title
         ) {
           const altResults = await extSearchWithMagnets(info.originalTitle, {
-            only1080, max: 15,
+            only1080,
+            max: 15,
             season,
             episode,
           });
-          extResults = [...extResults, ...altResults];
+          extResults = mergeExtResults(extResults, altResults);
+          if (episode !== undefined && Date.now() < end && bestExtRank(extResults) > 0.5) {
+            const altTitleSearchResults = await extSearchWithMagnets(info.originalTitle, {
+              only1080,
+              max: 15,
+              season,
+              episode,
+              pages: 2,
+            });
+            extResults = mergeExtResults(extResults, altTitleSearchResults);
+          }
         }
         for (const { torrent: t, magnet } of extResults) {
           if (!magnet) continue;
@@ -922,13 +978,25 @@ async function resolveStreams(config: string, type: string, rawId: string) {
           for (const w of titleWords) if (tt.includes(w)) return true;
           return false;
         };
-        // Queries curtas: só os nomes (título + original), máx. 2 — o btdig
-        // faz rate-limit com muitas pesquisas seguidas ("Too Many Requests").
+        // Queries curtas: preferir uma variante específica do episódio
+        // ("Título S02E10") e cair para o nome simples se necessário, sem
+        // exagerar no nº de pesquisas para não disparar o rate-limit.
         const btQueries: string[] = [];
+        const pushBtQuery = (value: string) => {
+          const q = value.trim();
+          if (q.length >= 3 && !btQueries.includes(q)) btQueries.push(q);
+        };
+        const epTag =
+          season !== undefined && episode !== undefined
+            ? `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`
+            : "";
+        const maxBtQueries = epTag ? 3 : 2;
         for (const cand of [info.title, info.originalTitle ?? ""]) {
           const c = (cand ?? "").trim();
-          if (c.length >= 3 && !btQueries.includes(c)) btQueries.push(c);
-          if (btQueries.length >= 2) break;
+          if (c.length < 3) continue;
+          if (epTag) pushBtQuery(`${c} ${epTag}`);
+          pushBtQuery(c);
+          if (btQueries.length >= maxBtQueries) break;
         }
         for (const q of btQueries.length ? btQueries : queries.slice(0, 1)) {
           if (Date.now() >= end) break;
