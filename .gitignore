@@ -1,1 +1,19 @@
-/.next
+# Dependências e builds
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Ficheiros locais e segredos
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs e sistema
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
