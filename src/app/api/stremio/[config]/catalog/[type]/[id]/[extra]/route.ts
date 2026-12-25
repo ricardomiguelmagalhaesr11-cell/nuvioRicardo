@@ -59,7 +59,7 @@ export async function GET(
   // pesquisar também pelos títulos canónico/original. Mantém a pesquisa
   // literal como fallback para não perder títulos não indexados no IMDb.
   let searchQueries = [q];
-  if (type === "series" && !/^tt\\d{5,12}$/i.test(q)) {
+  if (type === "series" && !/^tt\d{5,12}$/i.test(q)) {
     try {
       const matches = await suggestByTitle(q, "series");
       const best = matches[0];
