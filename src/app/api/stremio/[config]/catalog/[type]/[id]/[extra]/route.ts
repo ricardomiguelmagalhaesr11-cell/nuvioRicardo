@@ -10,6 +10,7 @@ import { makeNyaaId } from "@/lib/nyaaid";
 import { makeExtTopicId } from "@/lib/exttoid";
 import { extractInfoHash } from "@/lib/rutracker";
 import { withTimeout } from "@/lib/timeout";
+import { getIMDBInfo, suggestByTitle } from "@/lib/imdb";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "*",
@@ -53,6 +54,29 @@ export async function GET(
     return NextResponse.json({ metas: [] }, { headers: CORS });
   const q = parseExtra(extraStr)["search"];
   if (!q) return NextResponse.json({ metas: [] }, { headers: CORS });
+
+  // Pesquisa por título: para séries, resolver primeiro o nome no IMDb e
+  // pesquisar também pelos títulos canónico/original. Mantém a pesquisa
+  // literal como fallback para não perder títulos não indexados no IMDb.
+  let searchQueries = [q];
+  if (type === "series" && !/^tt\\d{5,12}$/i.test(q)) {
+    try {
+      const matches = await suggestByTitle(q, "series");
+      const best = matches[0];
+      if (best) {
+        const info = await getIMDBInfo(best.imdbId, "series");
+        if (info) {
+          searchQueries = [...new Set([
+            info.title,
+            info.originalTitle || "",
+            q,
+          ].map((s) => s.trim()).filter(Boolean))];
+        }
+      }
+    } catch {
+      // A pesquisa literal continua disponível se o IMDb estiver indisponível.
+    }
+  }
 
   const base = baseUrl(req);
   const b64url = (s: string) => Buffer.from(s, "utf-8").toString("base64url");
@@ -153,21 +177,24 @@ export async function GET(
 
   if (id === "ext") {
     try {
-      const ext = await withTimeout(
-        searchCatalog(q, { max: 40, pages: 2 }),
-        25000,
-      );
-      for (const torrent of ext ?? []) {
-        const title = torrent.title ?? "";
-        if (!torrent.id || !title) continue;
-        push({
-          id: makeExtTopicId({ extId: torrent.id, title, prefix: "ex-" }),
-          title,
-          seeds: torrent.seeds,
-          size: torrent.size,
-          source: "ex",
-          prefix: "",
-        });
+      for (const query of searchQueries) {
+        const ext = await withTimeout(
+          searchCatalog(query, { max: 40, pages: 2 }),
+          25000,
+        );
+        for (const torrent of ext ?? []) {
+          const title = torrent.title ?? "";
+          if (!torrent.id || !title) continue;
+          push({
+            id: makeExtTopicId({ extId: torrent.id, title, prefix: "ex-" }),
+            title,
+            seeds: torrent.seeds,
+            size: torrent.size,
+            source: "ex",
+            prefix: "",
+          });
+          if (metas.length >= 40) break;
+        }
         if (metas.length >= 40) break;
       }
       metas.sort(bySeedsDesc);
@@ -254,22 +281,25 @@ export async function GET(
       }
 
       if (id === "btdig") {
-        const bt = await searchBtdig(q, {
-          max: 20,
-          pages: 2,
-          order: 2,
-          phrase: true,
-        });
-        for (const t of bt) {
-          const hash = t.id || extractInfoHash(t.magnet);
-          if (!hash) continue;
-          push({
-            id: `${hash}-${b64url(t.title)}`,
-            title: t.title,
-            seeds: 0,
-            size: t.size,
-            source: "bt",
+        for (const query of searchQueries) {
+          const bt = await searchBtdig(query, {
+            max: 20,
+            pages: 2,
+            order: 2,
+            phrase: true,
           });
+          for (const t of bt) {
+            const hash = t.id || extractInfoHash(t.magnet);
+            if (!hash) continue;
+            push({
+              id: `${hash}-${b64url(t.title)}`,
+              title: t.title,
+              seeds: 0,
+              size: t.size,
+              source: "bt",
+            });
+            if (metas.length >= 30) break;
+          }
           if (metas.length >= 30) break;
         }
       }
