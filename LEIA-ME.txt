@@ -1,4 +1,4 @@
-NUVIO CONNECT 2.1.1 — Windows 10/11
+NUVIO CONNECT 2.2.0 — Windows 10/11
 
 Só resultados identificados como 1080p, por ordem decrescente de seeds.
 As fontes sem contagem de seeds aparecem no fim, com zero.
