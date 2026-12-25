@@ -138,7 +138,9 @@ export function evaluateCandidate(
   if (episode !== undefined && files.length) {
     const complete =
       input.filesTotal === undefined || input.filesTotal <= files.length;
-    const hit = selectEpisode(files, season, episode, input.filesTotal);
+    // Não atribuir fileIdx a excerpts parciais: a posição só é fiável
+    // quando recebemos a listagem completa do torrent.
+    const hit = complete ? selectEpisode(files, season, episode) : null;
     if (hit) {
       fileIdx = hit.fileIdx;
       fileName = hit.name;
