@@ -237,9 +237,9 @@ export async function GET(
     }
     try {
       // RuTracker: pesquisa "wwe" e, sem data, descoberta do último evento.
-      // "wwe-ext" também pesquisa no RuTracker se a configuração tiver essa fonte.
-      const useRT =
-        id === "wwe" || (id === "wwe-ext" && (cfg!.mask & 1) !== 0);
+      // Pesquisas separadas: "wwe" só RuTracker, "wwe-ext" só EXT.to.
+      // Sem data, o RuTracker é sempre consultado para achar o último evento.
+      const useRT = id === "wwe";
       if (useRT || (wwe && !dated))
         await login(cfg!.username, cfg!.password);
 
@@ -267,8 +267,8 @@ export async function GET(
             })().catch(() => {}),
           );
         }
-        // "wwe" também pesquisa no EXT.to (se a configuração tiver essa fonte).
-        if (id === "wwe-ext" || (cfg!.mask & 2)) {
+        // "wwe-ext" pesquisa só no EXT.to.
+        if (id === "wwe-ext") {
           tasks.push(
             (async () => {
               for (const qv of dateVariants(wweQuery)) {
