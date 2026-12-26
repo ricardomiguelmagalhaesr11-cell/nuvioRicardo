@@ -237,7 +237,10 @@ export async function GET(
     }
     try {
       // RuTracker: pesquisa "wwe" e, sem data, descoberta do último evento.
-      if (id === "wwe" || (wwe && !dated))
+      // "wwe-ext" também pesquisa no RuTracker se a configuração tiver essa fonte.
+      const useRT =
+        id === "wwe" || (id === "wwe-ext" && (cfg!.mask & 1) !== 0);
+      if (useRT || (wwe && !dated))
         await login(cfg!.username, cfg!.password);
 
       let wweQuery = q;
@@ -249,7 +252,7 @@ export async function GET(
 
       if (wwe) {
         const tasks: Promise<void>[] = [];
-        if (id === "wwe") {
+        if (useRT) {
           tasks.push(
             (async () => {
               for (const qv of dateVariants(wweQuery)) {

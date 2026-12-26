@@ -80,7 +80,7 @@ export function manifest(base: string): StremioManifest {
       {
         type: "movie",
         id: "wwe-ext",
-        name: "WWE EXT.to — pesquisar por data (só \"wwe\" = último evento)",
+        name: "WWE EXT.to + RuTracker — pesquisar por data (só \"wwe\" = último evento)",
         extra: [{ name: "search", isRequired: true }],
       },
       {
