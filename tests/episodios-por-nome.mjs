@@ -105,13 +105,13 @@ assert.equal(rankByEpisodeName('Harry Potter S01E01 1080p', 'TBA', 1, 1), Infini
 
 // ─── 6) Torrent de ficheiro único: fileIdx 0 + nome (dá o "✅ ficheiro") ────
 const single = Buffer.from(
-  'd8:announce30:http://tracker.opentrackr.org4:infod6:lengthi1234e4:name18:Movie.S01E01.1080p12:piece lengthi16384e6:pieces20:01234567890123456789ee',
+  'd8:announce29:http://tracker.opentrackr.org4:infod6:lengthi1234e4:name22:Movie.S01E01.1080p.mkv12:piece lengthi16384e6:pieces20:01234567890123456789ee',
   'latin1',
 );
 const entries = parseTorrentFileEntries(single);
-assert.deepEqual(entries, [{ name: 'Movie.S01E01.1080p', size: 1234 }]);
+assert.deepEqual(entries, [{ name: 'Movie.S01E01.1080p.mkv', size: 1234 }]);
 const hit = selectEpisode(entries, 1, 1);
 assert.equal(hit?.fileIdx, 0);
-assert.equal(hit?.name, 'Movie.S01E01.1080p');
+assert.equal(hit?.name, 'Movie.S01E01.1080p.mkv');
 
 console.log('OK: identificação de episódio pelo nome (Harry Potter / Especiais)');

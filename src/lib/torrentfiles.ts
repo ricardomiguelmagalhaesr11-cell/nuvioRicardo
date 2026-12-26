@@ -161,6 +161,26 @@ export function parseTorrentFiles(buf: Buffer): TorrentFile[] | null {
 }
 
 /**
+ * Como parseTorrentFiles, mas também aceita torrents de FICHEIRO ÚNICO
+ * (usa info.name / info.length). Devolve null se não for um .torrent válido.
+ */
+export function parseTorrentFileEntries(buf: Buffer): TorrentFile[] | null {
+  try {
+    const root = bdecode(buf);
+    if (!root || typeof root.value !== "object" || Array.isArray(root.value)) return null;
+    const info = (root.value as { [k: string]: BVal }).info;
+    if (!info || typeof info !== "object" || Array.isArray(info)) return null;
+    const i = info as { [k: string]: BVal };
+    if (Array.isArray(i.files)) return parseTorrentFiles(buf);
+    if (Buffer.isBuffer(i.name) && typeof i.length === "number")
+      return [{ name: i.name.toString("utf-8"), size: i.length }];
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Escolhe o ficheiro do episódio pedido dentro de uma lista de ficheiros.
  * Regra partilhada por todas as fontes (RuTracker, EXT.to, …):
  *  - 1 único vídeo no torrent → é esse, haja ou não número de episódio;
