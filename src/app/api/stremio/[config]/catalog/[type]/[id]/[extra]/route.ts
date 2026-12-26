@@ -10,12 +10,43 @@ import { makeNyaaId } from "@/lib/nyaaid";
 import { makeExtTopicId } from "@/lib/exttoid";
 import { extractInfoHash } from "@/lib/rutracker";
 import { withTimeout } from "@/lib/timeout";
-import { getIMDBInfo, suggestByTitle } from "@/lib/imdb";
+import {
+  getIMDBInfo,
+  suggestByTitle,
+  extractTitleDate,
+  isWrestlingPack,
+} from "@/lib/imdb";
+import {
+  dateVariants,
+  parseRequestDate,
+  pickLatestDate,
+  withDate,
+} from "@/lib/wwequery";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "*",
   "Content-Type": "application/json",
 };
+const WWE_FORUMS = ["343", "845"]; // 343: Professional Wrestling, 845: Рестлинг
+
+/** Data (ISO) do evento WWE mais recente no RuTracker. */
+async function latestWweDate(): Promise<string | null> {
+  const rows = await search("wwe", {
+    only1080: true,
+    forumIds: WWE_FORUMS,
+    newestFirst: true,
+    pages: 2,
+    limit: 100,
+  }).catch(() => []);
+  const today = new Date().toISOString().slice(0, 10);
+  return pickLatestDate(
+    rows
+      .filter((r) => !isWrestlingPack(r.title))
+      .map((r) => extractTitleDate(r.title)),
+    today,
+  );
+}
+
 export const OPTIONS = () =>
   new NextResponse(null, { status: 204, headers: CORS });
 
@@ -128,26 +159,6 @@ export async function GET(
   const bySeedsDesc = (a: Record<string, unknown>, b: Record<string, unknown>) =>
     bySeeds({seeds: counts.get(a.id) ?? 0}, {seeds: counts.get(b.id) ?? 0});
 
-  function dateVariants(q: string): string[] {
-    const out = new Set<string>([q]);
-    const m = q.match(/(\d{2,4})[.\-/](\d{1,2})[.\-/](\d{2,4})/);
-    if (m) {
-      const a = m[1],
-        b = m[2].padStart(2, "0"),
-        c = m[3].padStart(2, "0");
-      const isYMD = a.length === 4;
-      const y = isYMD ? a : c,
-        dd = isYMD ? c : a,
-        mm = b;
-      for (const sep of [".", "-"]) {
-        out.add(q.replace(m[0], `${y}${sep}${mm}${sep}${dd}`));
-        out.add(q.replace(m[0], `${dd}${sep}${mm}${sep}${y}`));
-      }
-      out.add(`${y}.${mm}.${dd}`);
-    }
-    return [...out];
-  }
-
   if (id === "nyaa") {
     try {
       const isViewLink = /(?:nyaa\.si\/view\/|\/view\/)\d+/i.test(q);
@@ -207,36 +218,86 @@ export async function GET(
     }
   }
 
+  // ─── WWE / BTDig ──────────────────────────────────────────────────────────
+  // "wwe 25 12 26" → pesquisa por data no RuTracker (f=343/845) e no EXT.to.
+  // "wwe" sozinho  → evento mais recente (data mais alta no RuTracker).
   if (
     id === "btdig" ||
     ((id === "wwe" || id === "wwe-ext") && type === "movie")
   ) {
-    if ((id === "wwe" || id === "wwe-ext") && !/\d{1,4}[.\-/]\d{1,2}/.test(q)) {
+    const wwe = id === "wwe" || id === "wwe-ext";
+    const dated = wwe && parseRequestDate(q) !== null;
+    if (wwe && !dated && !/\bwwe\b/i.test(q))
       return NextResponse.json({ metas: [] }, { headers: CORS });
-    }
-    const needsRuTracker = id === "wwe";
+
     let cfg: ReturnType<typeof decodeConfig> = null;
-    if (needsRuTracker) {
+    if (wwe) {
       cfg = decodeConfig(config);
       if (!cfg) return NextResponse.json({ metas: [] }, { headers: CORS });
     }
     try {
-      if (needsRuTracker) await login(cfg!.username, cfg!.password);
+      // RuTracker: pesquisa "wwe" e, sem data, descoberta do último evento.
+      // "wwe-ext" também pesquisa no RuTracker se a configuração tiver essa fonte.
+      const useRT =
+        id === "wwe" || (id === "wwe-ext" && (cfg!.mask & 1) !== 0);
+      if (useRT || (wwe && !dated))
+        await login(cfg!.username, cfg!.password);
 
-      if (id === "wwe") {
-        const work = (async () => {
-          for (const qv of dateVariants(q)) {
-            const results = await search(qv, {
-              only1080: true, forumIds: ["343", "845"],
-              newestFirst: true,
-            });
-            for (const t of results) push({ ...t, source: "rt" });
-            if (metas.length >= 30) break;
-          }
-        })().catch(() => {});
-        await withTimeout(work, 12000);
-        if (!metas.length) {
-          const bt = await searchBtdig(q, {
+      let wweQuery = q;
+      if (wwe && !dated) {
+        const latest = await withTimeout(latestWweDate(), 8000);
+        if (!latest) return NextResponse.json({ metas: [] }, { headers: CORS });
+        wweQuery = withDate(q, latest);
+      }
+
+      if (wwe) {
+        const tasks: Promise<void>[] = [];
+        if (useRT) {
+          tasks.push(
+            (async () => {
+              for (const qv of dateVariants(wweQuery)) {
+                const results = await search(qv, {
+                  only1080: true,
+                  forumIds: WWE_FORUMS,
+                  newestFirst: true,
+                });
+                for (const t of results) push({ ...t, source: "rt" });
+                if (metas.length >= 30) break;
+              }
+            })().catch(() => {}),
+          );
+        }
+        // "wwe" também pesquisa no EXT.to (se a configuração tiver essa fonte).
+        if (id === "wwe-ext" || (cfg!.mask & 2)) {
+          tasks.push(
+            (async () => {
+              for (const qv of dateVariants(wweQuery)) {
+                const ext = await searchCatalog(qv, { max: 25, pages: 1 });
+                for (const torrent of ext ?? []) {
+                  const title = torrent.title ?? "";
+                  if (!torrent.id || !title) continue;
+                  push({
+                    id: makeExtTopicId({
+                      extId: torrent.id,
+                      title,
+                      prefix: "wwe-ex-",
+                    }),
+                    title,
+                    seeds: torrent.seeds,
+                    size: torrent.size,
+                    source: "ex",
+                    prefix: "",
+                  });
+                }
+                if (metas.length >= 30) break;
+              }
+            })().catch(() => {}),
+          );
+        }
+        await withTimeout(Promise.all(tasks), 15000);
+
+        if (id === "wwe" && !metas.length) {
+          const bt = await searchBtdig(wweQuery, {
             max: 20,
             pages: 1,
             order: 2,
@@ -255,51 +316,24 @@ export async function GET(
             if (metas.length >= 30) break;
           }
         }
-      }
-
-      if (id === "wwe-ext") {
-        for (const qv of dateVariants(q)) {
-          const ext = await searchCatalog(qv, { max: 25, pages: 1 });
-          for (const torrent of ext ?? []) {
-            const title = torrent.title ?? "";
-            if (!torrent.id || !title) continue;
-            push({
-              id: makeExtTopicId({
-                extId: torrent.id,
-                title,
-                prefix: "wwe-ex-",
-              }),
-              title,
-              seeds: torrent.seeds,
-              size: torrent.size,
-              source: "ex",
-              prefix: "",
-            });
-          }
-          if (metas.length >= 30) break;
-        }
-      }
-
-      if (id === "btdig") {
-        for (const query of searchQueries) {
-          const bt = await searchBtdig(query, {
-            max: 20,
-            pages: 2,
-            order: 2,
-            phrase: true,
+      } else {
+        // btdig (pesquisa livre)
+        const bt = await searchBtdig(q, {
+          max: 20,
+          pages: 2,
+          order: 2,
+          phrase: true,
+        });
+        for (const t of bt) {
+          const hash = t.id || extractInfoHash(t.magnet);
+          if (!hash) continue;
+          push({
+            id: `${hash}-${b64url(t.title)}`,
+            title: t.title,
+            seeds: 0,
+            size: t.size,
+            source: "bt",
           });
-          for (const t of bt) {
-            const hash = t.id || extractInfoHash(t.magnet);
-            if (!hash) continue;
-            push({
-              id: `${hash}-${b64url(t.title)}`,
-              title: t.title,
-              seeds: 0,
-              size: t.size,
-              source: "bt",
-            });
-            if (metas.length >= 30) break;
-          }
           if (metas.length >= 30) break;
         }
       }
