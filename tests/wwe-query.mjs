@@ -2,6 +2,7 @@
 // Correr com: node tests/wwe-query.mjs  (Node 22.12+)
 import assert from 'node:assert/strict';
 import { parseRequestDate, dateVariants, withDate, pickLatestDate } from '../src/lib/wwequery.ts';
+import { isWweQuality } from '../src/lib/quality.ts';
 
 // "wwe 25 12 26" = 25/12/2026 (antes era rejeitado: exigia separadores . - /)
 assert.deepEqual(parseRequestDate('wwe 25 12 26'), { iso: '2026-12-25', raw: '25 12 26' });
@@ -28,4 +29,11 @@ assert.equal(pickLatestDate(['2026-12-18', null, '2026-12-21', '2026-12-30'], '2
 assert.equal(pickLatestDate([null, undefined], '2026-12-26'), null);
 assert.equal(pickLatestDate([], '2026-12-26'), null);
 
-console.log('OK: datas WWE, variantes e último evento');
+// Qualidade WWE: 1080p ou sem resolução indicada; outras resoluções ficam de fora
+assert.ok(isWweQuality('WWE Friday Night SmackDown 25.12.2026 [2026, Рестлинг, WEBRip]'));
+assert.ok(isWweQuality('WWE Raw 25.12.2026 1080p WEB'));
+assert.ok(!isWweQuality('WWE Raw 25.12.2026 720p WEB'));
+assert.ok(!isWweQuality('WWE Raw 25.12.2026 2160p WEB'));
+assert.ok(!isWweQuality('WWE Raw 25.12.2026 1080i HDTV'));
+
+console.log('OK: datas WWE, variantes, último evento e qualidade');

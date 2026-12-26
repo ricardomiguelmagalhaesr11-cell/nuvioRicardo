@@ -1,4 +1,4 @@
-import { is1080, bySeeds } from "@/lib/quality";
+import { is1080, bySeeds, isWweQuality } from "@/lib/quality";
 import { cached } from "@/lib/imdb";
 import { allowed, catalogBit, decodeConfig as verify } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
@@ -439,7 +439,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       if (episode !== undefined && fileList) {
         const hit = selectEpisode(fileList, season, episode);
         if (hit) {
-        if (!is1080(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
+        if (!isWweQuality(baseTitle, hit.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
           return NextResponse.json(
             {
               streams: [
@@ -462,7 +462,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
       }
 
       if (videos.length > 1) {
-        const streams = videos.filter(v => is1080(baseTitle, v.name)).map((v) => ({
+        const streams = videos.filter(v => isWweQuality(baseTitle, v.name)).map((v) => ({
           name: `RuTracker\n${formatBytes(v.size)}`,
           title: `${v.name}\n${formatBytes(v.size)}\n\u{1F464} via catálogo WWE`,
           ...(hash
@@ -472,7 +472,7 @@ async function resolveStreams(config: string, type: string, rawId: string) {
         }));
         return NextResponse.json({ streams }, { headers: CORS });
       }
-      if (!is1080(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
+      if (!isWweQuality(baseTitle, videos[0]?.name)) return NextResponse.json({ streams: [] }, { headers: CORS });
       const streams = [
         {
           name: `RuTracker\nWWE`,
@@ -1206,7 +1206,11 @@ async function resolveStreams(config: string, type: string, rawId: string) {
     }
 
     const streams = found
-      .filter(s => is1080(s.title.split("\n")[0], s.episodeFile))
+      .filter(s =>
+        id.startsWith("wwe-")
+          ? isWweQuality(s.title.split("\n")[0], s.episodeFile)
+          : is1080(s.title.split("\n")[0], s.episodeFile),
+      )
       .sort((a, b) => {
         const diff = bySeeds(a, b);
         if (diff) return diff;
