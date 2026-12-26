@@ -8,3 +8,17 @@ export function is1080(title: string, file = '') {
 export function bySeeds(a: {seeds: number}, b: {seeds: number}) {
   return (b.seeds || 0) - (a.seeds || 0);
 }
+
+// Qualquer resolução/formato explícito que NÃO seja 1080p (720p, 2160p, 4K, 1080i…).
+const OTHER_RES =
+  /(?:^|[^a-z0-9])(?:\d{3,4}\s*[pi]|\d{3,4}\s*[x×]\s*\d{3,4}|[248]k|uhd|dvdrip|hdtv)(?![a-z0-9])/i;
+
+/**
+ * Qualidade aceite nos catálogos WWE: 1080p OU sem resolução indicada
+ * (ex.: "WWE Friday Night SmackDown 25.12.2026 [WEBRip]"). Resoluções
+ * explícitas diferentes de 1080p continuam a ser excluídas.
+ */
+export function isWweQuality(title: string, file = ""): boolean {
+  if (is1080(title, file)) return true;
+  return !OTHER_RES.test(`${title} ${file}`);
+}

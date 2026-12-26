@@ -1,4 +1,4 @@
-import { is1080, bySeeds } from "@/lib/quality";
+import { is1080, bySeeds, isWweQuality } from "@/lib/quality";
 import { allowed, catalogBit, decodeConfig as verify } from "@/lib/access";
 import { NextRequest, NextResponse } from "next/server";
 import { decodeConfig, baseUrl } from "@/lib/manifest";
@@ -32,7 +32,7 @@ const WWE_FORUMS = ["343", "845"]; // 343: Professional Wrestling, 845: Рест
 /** Data (ISO) do evento WWE mais recente no RuTracker. */
 async function latestWweDate(): Promise<string | null> {
   const rows = await search("wwe", {
-    only1080: true,
+    only1080: false,
     forumIds: WWE_FORUMS,
     newestFirst: true,
     pages: 2,
@@ -109,6 +109,7 @@ export async function GET(
     }
   }
 
+  const wweCatalog = id === "wwe" || id === "wwe-ext";
   const base = baseUrl(req);
   const b64url = (s: string) => Buffer.from(s, "utf-8").toString("base64url");
   const seen = new Set<string>();
@@ -122,7 +123,8 @@ export async function GET(
     source: string;
     prefix?: string;
   }) => {
-    if (!is1080(t.title)) return;
+    // Catálogos WWE: 1080p ou sem resolução indicada (ex.: WEBRip).
+    if (!(wweCatalog ? isWweQuality(t.title) : is1080(t.title))) return;
     if (seen.has(`${t.source}:${t.id}`)) return;
     seen.add(`${t.source}:${t.id}`);
     const srcName =
@@ -237,9 +239,9 @@ export async function GET(
     }
     try {
       // RuTracker: pesquisa "wwe" e, sem data, descoberta do último evento.
-      // "wwe-ext" também pesquisa no RuTracker se a configuração tiver essa fonte.
-      const useRT =
-        id === "wwe" || (id === "wwe-ext" && (cfg!.mask & 1) !== 0);
+      // Pesquisas separadas: "wwe" só RuTracker, "wwe-ext" só EXT.to.
+      // Sem data, o RuTracker é sempre consultado para achar o último evento.
+      const useRT = id === "wwe";
       if (useRT || (wwe && !dated))
         await login(cfg!.username, cfg!.password);
 
@@ -257,7 +259,7 @@ export async function GET(
             (async () => {
               for (const qv of dateVariants(wweQuery)) {
                 const results = await search(qv, {
-                  only1080: true,
+                  only1080: false,
                   forumIds: WWE_FORUMS,
                   newestFirst: true,
                 });
@@ -267,8 +269,8 @@ export async function GET(
             })().catch(() => {}),
           );
         }
-        // "wwe" também pesquisa no EXT.to (se a configuração tiver essa fonte).
-        if (id === "wwe-ext" || (cfg!.mask & 2)) {
+        // "wwe-ext" pesquisa só no EXT.to.
+        if (id === "wwe-ext") {
           tasks.push(
             (async () => {
               for (const qv of dateVariants(wweQuery)) {
